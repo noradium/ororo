@@ -134,6 +134,76 @@ test('opens historical months and shows per-cat calendar counts', async ({ page 
   await expect(page.getByText('この日の記録はまだありません。')).toBeVisible();
 });
 
+test('shows only the selected record type in the calendar, graph and daily history', async ({
+  page,
+}) => {
+  const month = shiftMonth(dayKey(Date.now()).slice(0, 7), -1);
+  const start = monthRange(month)[0];
+  const firstDay = start + 3600000;
+  const secondDay = start + 25 * 3600000;
+  await page.goto('/');
+  await page.getByRole('button', { name: '保存・取り込み' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'counts.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 3,
+        records: [
+          ['a', 'MONET', 'VOMIT', firstDay, null],
+          ['b', 'MONET', 'VOMIT', firstDay, null],
+          ['c', 'MONET', 'POOP', firstDay, null],
+          ['d', 'MONET', 'POOP', secondDay, null],
+          ['e', 'RENOIR', 'VOMIT', firstDay, null],
+          ['f', 'MONET', 'VOMIT', start - 1, null],
+          ['g', 'MONET', 'VOMIT', firstDay, secondDay],
+        ].map(([id, catId, type, occurredAt, deletedAt]) => ({
+          id,
+          catId,
+          type,
+          occurredAt,
+          deletedAt,
+          grams: null,
+          createdBy: 'import',
+        })),
+      }),
+    ),
+  });
+  await expect(page.getByRole('status').filter({ hasText: '7件を取り込みました' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: '閉じる', exact: true }).click();
+  await page.getByRole('button', { name: '前の月' }).click();
+  await expect(page.getByRole('button', { name: `${month}-01、記録3件` })).toBeVisible();
+
+  const type = page.getByLabel('記録の種類');
+  await type.selectOption('VOMIT');
+  await page.getByRole('button', { name: `${month}-01、嘔吐2回` }).click();
+  const history = page.locator('.history-list li');
+  await expect(history).toHaveCount(2);
+  await expect(page.locator('.history-list')).not.toContainText('うんち');
+  await page.getByRole('button', { name: '日別グラフ', exact: true }).click();
+  await expect(page.getByRole('img', { name: '嘔吐の日別回数グラフ' })).toBeVisible();
+  await expect(page.locator('.record-chart figcaption')).toContainText('月合計 2回');
+  const dates = page.getByLabel('日付別の回数');
+  await expect(dates.getByRole('option', { name: '1日（2回）', exact: true })).toHaveCount(1);
+  await expect
+    .poll(async () => (await page.locator('.chart-day.selected span').boundingBox())?.height)
+    .toBeGreaterThan(0);
+
+  await type.selectOption('POOP');
+  await expect(page.locator('.record-chart figcaption')).toContainText('月合計 2回');
+  await dates.selectOption({ label: '2日（1回）' });
+  await expect(history).toHaveCount(1);
+  await expect(history).toContainText('うんち');
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
+
+  await type.selectOption('VOMIT');
+  await page.locator('.cat-card.renoir').click();
+  await expect(page.locator('.record-chart figcaption')).toContainText('月合計 1回');
+  await page.getByRole('button', { name: 'カレンダー', exact: true }).click();
+  await expect(page.getByRole('button', { name: `${month}-01、嘔吐1回` })).toBeVisible();
+});
+
 test('installed service worker opens offline and persists a new record across offline reloads', async ({
   page,
   context,

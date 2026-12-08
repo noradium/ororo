@@ -5,6 +5,7 @@ import {
   CATS,
   TYPES,
   dayKey,
+  monthRange,
   shiftMonth,
   summarize,
   parseImport,
@@ -18,7 +19,10 @@ import { RecordRepository, type StoreState } from './repository';
 import { FamilyPanel, friendlyError } from './FamilyPanel';
 import { Portrait } from './Portrait';
 import { Modal } from './Modal';
+import { RecordChart } from './RecordChart';
 
+const summaryOrder: RecordType[] = ['POOP', 'PEE', 'VOMIT', 'EYE_PAIN', 'FOOD'];
+const calendarDay = (month: string, day: number) => `${month}-${String(day).padStart(2, '0')}`;
 const initialState: StoreState = {
   scope: '',
   records: [],
@@ -90,6 +94,8 @@ export function Diary({
   const [today, setToday] = useState(() => dayKey(Date.now()));
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [recordType, setRecordType] = useState<RecordType | 'all'>('all');
+  const [view, setView] = useState<'calendar' | 'chart'>('calendar');
   const [received, setState] = useState(initialState);
   const [panel, setPanel] = useState<'family' | 'data' | null>(invitation ? 'family' : null);
   const [foodCat, setFoodCat] = useState<CatId | null>(null);
@@ -238,11 +244,29 @@ export function Diary({
     }
     history.replaceState(null, '', location.pathname);
   }
-  const visible = state.records.filter((r) => r.deletedAt === null && r.catId === cat);
-  const day = visible
-    .filter((r) => dayKey(r.occurredAt) === selected)
-    .sort((a, b) => b.occurredAt - a.occurredAt);
+  const recordsByDay = useMemo(() => {
+    const [start, end] = monthRange(month);
+    const grouped = new Map<string, CatRecord[]>();
+    for (const record of state.records) {
+      if (
+        record.deletedAt !== null ||
+        record.catId !== cat ||
+        record.occurredAt < start ||
+        record.occurredAt >= end ||
+        (recordType !== 'all' && record.type !== recordType)
+      )
+        continue;
+      const date = dayKey(record.occurredAt);
+      const records = grouped.get(date) ?? [];
+      records.push(record);
+      grouped.set(date, records);
+    }
+    return grouped;
+  }, [state.records, month, cat, recordType]);
+  const day = [...(recordsByDay.get(selected) ?? [])].sort((a, b) => b.occurredAt - a.occurredAt);
   const summary = summarize(day);
+  const summaryTypes = recordType === 'all' ? summaryOrder : [recordType];
+  const recordLabel = recordType === 'all' ? 'すべての記録' : TYPES[recordType].label;
   const unassigned = state.records.filter(
     (r) => r.catId === 'UNASSIGNED' && r.deletedAt === null,
   ).length;
@@ -250,10 +274,14 @@ export function Diary({
   const offset = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
   const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
-  const counts = new Map<string, number>();
-  for (const r of visible) {
-    const key = dayKey(r.occurredAt);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+  const counts = Array.from(
+    { length: daysInMonth },
+    (_, i) => recordsByDay.get(calendarDay(month, i + 1))?.length ?? 0,
+  );
+  function changeMonth(delta: number) {
+    const next = shiftMonth(month, delta);
+    setMonth(next);
+    setSelected(calendarDay(next, 1));
   }
   const inputFile = useRef<HTMLInputElement>(null);
   const recordingDisabled = busy || !authReady || !!accountError || cat === 'UNASSIGNED';
@@ -385,11 +413,13 @@ export function Diary({
             </div>
             <p className="fineprint">過去の日付を見ていても、新しい記録は今日に保存します。</p>
           </section>
-          <section className="calendar-section" aria-label="記録カレンダー">
+          <section className="calendar-section" aria-label="記録の集計">
             <div className="section-title">
               <div>
                 <span className="eyebrow">THE EVERYDAY</span>
-                <h2>{CATS[cat].name}のカレンダー</h2>
+                <h2>
+                  {CATS[cat].name}の{view === 'calendar' ? 'カレンダー' : '日別グラフ'}
+                </h2>
               </div>
               <button
                 className="text-button"
@@ -404,12 +434,37 @@ export function Diary({
               </button>
             </div>
             <div className="calendar-card">
+              <div className="calendar-controls">
+                <div className="calendar-filter">
+                  <label htmlFor="record-type">記録の種類</label>
+                  <select
+                    id="record-type"
+                    value={recordType}
+                    onChange={(e) => setRecordType(e.target.value as RecordType | 'all')}
+                  >
+                    <option value="all">すべての記録</option>
+                    {summaryOrder.map((type) => (
+                      <option key={type} value={type}>
+                        {TYPES[type].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="tabs calendar-views" role="group" aria-label="表示形式">
+                  <button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>
+                    カレンダー
+                  </button>
+                  <button aria-pressed={view === 'chart'} onClick={() => setView('chart')}>
+                    日別グラフ
+                  </button>
+                </div>
+              </div>
               <div className="month-nav">
                 <button
                   className="icon-button"
                   aria-label="前の月"
                   disabled={year <= 1970 && monthNumber === 1}
-                  onClick={() => setMonth(shiftMonth(month, -1))}
+                  onClick={() => changeMonth(-1)}
                 >
                   ‹
                 </button>
@@ -420,38 +475,51 @@ export function Diary({
                   className="icon-button"
                   aria-label="次の月"
                   disabled={year >= 2099 && monthNumber === 12}
-                  onClick={() => setMonth(shiftMonth(month, 1))}
+                  onClick={() => changeMonth(1)}
                 >
                   ›
                 </button>
               </div>
-              <div className="calendar-grid">
-                {['月', '火', '水', '木', '金', '土', '日'].map((name, index) => (
-                  <span key={name} className={`weekday ${index === 6 ? 'sunday' : ''}`}>
-                    {name}
-                  </span>
-                ))}
-                {Array.from({ length: cells }, (_, index) => {
-                  const number = index - offset + 1;
-                  if (number < 1 || number > daysInMonth) return <span key={index} />;
-                  const key = `${month}-${String(number).padStart(2, '0')}`;
-                  const count = counts.get(key) ?? 0;
-                  return (
-                    <button
-                      key={key}
-                      className={`day ${key === selected ? 'selected' : ''} ${key === today ? 'today' : ''}`}
-                      aria-pressed={key === selected}
-                      aria-label={`${key}、記録${count}件`}
-                      onClick={() => setSelected(key)}
-                    >
-                      <span>{number}</span>
-                      <small>{count ? `${count}件` : '·'}</small>
-                    </button>
-                  );
-                })}
-              </div>
+              {view === 'chart' ? (
+                <RecordChart
+                  counts={counts}
+                  label={recordLabel}
+                  selectedDay={Number(selected.slice(8))}
+                  onSelectDay={(number) => setSelected(calendarDay(month, number))}
+                />
+              ) : (
+                <div className="calendar-grid">
+                  {['月', '火', '水', '木', '金', '土', '日'].map((name, index) => (
+                    <span key={name} className={`weekday ${index === 6 ? 'sunday' : ''}`}>
+                      {name}
+                    </span>
+                  ))}
+                  {Array.from({ length: cells }, (_, index) => {
+                    const number = index - offset + 1;
+                    if (number < 1 || number > daysInMonth) return <span key={index} />;
+                    const key = calendarDay(month, number);
+                    const count = counts[number - 1];
+                    return (
+                      <button
+                        key={key}
+                        className={`day ${key === selected ? 'selected' : ''} ${key === today ? 'today' : ''}`}
+                        aria-pressed={key === selected}
+                        aria-label={`${key}、${recordType === 'all' ? `記録${count}件` : `${recordLabel}${count}回`}`}
+                        onClick={() => setSelected(key)}
+                      >
+                        <span>{number}</span>
+                        <small>
+                          {count ? `${count}${recordType === 'all' ? '件' : '回'}` : '·'}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <p className="calendar-legend">
-                <span>数字の下は、{CATS[cat].name}の記録件数</span>
+                {view === 'calendar' && (
+                  <span>{recordType === 'all' ? '日ごとの記録件数' : `${recordLabel}の回数`}</span>
+                )}
                 <span>日本時間</span>
               </p>
             </div>
@@ -461,32 +529,33 @@ export function Diary({
               <div>
                 <span className="eyebrow">DAILY JOURNAL / {CATS[cat].name}</span>
                 <h2>
-                  {Number(selected.slice(5, 7))}月{Number(selected.slice(8))}日の記録
+                  {Number(selected.slice(5, 7))}月{Number(selected.slice(8))}日の
+                  {recordType === 'all' ? '記録' : recordLabel}
                 </h2>
               </div>
               <span className="count-badge">{day.length}件</span>
             </div>
             <div className="summary">
-              <span>
-                うんち <b>{summary.counts.POOP}</b>回
-              </span>
-              <span>
-                おしっこ <b>{summary.counts.PEE}</b>回
-              </span>
-              <span>
-                嘔吐 <b>{summary.counts.VOMIT}</b>回
-              </span>
-              <span>
-                おめめ痛々 <b>{summary.counts.EYE_PAIN}</b>回
-              </span>
-              <span>
-                ご飯廃棄 <b>{summary.counts.FOOD}</b>回 / <b>{summary.grams}</b> g
-              </span>
+              {summaryTypes.map((type) => (
+                <span key={type} className={type === 'FOOD' ? 'food-summary' : undefined}>
+                  {TYPES[type].label} <b>{summary.counts[type]}</b>回
+                  {type === 'FOOD' && (
+                    <>
+                      {' '}
+                      / <b>{summary.grams}</b> g
+                    </>
+                  )}
+                </span>
+              ))}
             </div>
             {day.length === 0 ? (
               <div className="empty-state">
                 <span aria-hidden="true">☾</span>
-                <p>この日の記録はまだありません。</p>
+                <p>
+                  {recordType === 'all'
+                    ? 'この日の記録はまだありません。'
+                    : `この日の${recordLabel}の記録はありません。`}
+                </p>
                 <small>いつものようすを、少しずつ。</small>
               </div>
             ) : (
