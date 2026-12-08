@@ -27,6 +27,7 @@ import { RecordChart } from './RecordChart';
 type Entry = { kind: 'food' | 'past'; cat: CatId } | { kind: 'edit'; record: CatRecord };
 
 const summaryOrder: RecordType[] = ['POOP', 'PEE', 'VOMIT', 'EYE_PAIN', 'FOOD'];
+const MAX_DOTS_PER_TYPE = 12;
 const calendarDay = (month: string, day: number) => `${month}-${String(day).padStart(2, '0')}`;
 const initialState: StoreState = {
   scope: '',
@@ -533,7 +534,6 @@ export function Diary({
                   counts={counts}
                   label={recordLabel}
                   selectedDay={Number(selected.slice(8))}
-                  onSelectDay={(number) => setSelected(calendarDay(month, number))}
                 />
               ) : (
                 <div className="calendar-grid">
@@ -547,29 +547,54 @@ export function Diary({
                     if (number < 1 || number > daysInMonth) return <span key={index} />;
                     const key = calendarDay(month, number);
                     const count = counts[number - 1];
+                    const { counts: typeCounts } = summarize(recordsByDay.get(key) ?? []);
+                    const typesOnDay = summaryTypes.filter((type) => typeCounts[type] > 0);
+                    const breakdown = typesOnDay
+                      .map((type) => `${TYPES[type].label}${typeCounts[type]}回`)
+                      .join('、');
                     return (
                       <button
                         key={key}
                         className={`day ${key === selected ? 'selected' : ''} ${key === today ? 'today' : ''}`}
                         aria-pressed={key === selected}
                         aria-label={`${key}、${recordType === 'all' ? `記録${count}件` : `${recordLabel}${count}回`}`}
+                        title={breakdown || undefined}
                         onClick={() => setSelected(key)}
                       >
                         <span>{number}</span>
-                        <small>
-                          {count ? `${count}${recordType === 'all' ? '件' : '回'}` : '·'}
-                        </small>
+                        <span className="calendar-dots" aria-hidden="true">
+                          {typesOnDay.map((type) => {
+                            const dotClass = `record-dot ${type.toLowerCase()}`;
+                            const typeCount = typeCounts[type];
+                            return typeCount > MAX_DOTS_PER_TYPE ? (
+                              <span className="calendar-dot-count" key={type}>
+                                <span className={dotClass} />×{typeCount}
+                              </span>
+                            ) : (
+                              Array.from({ length: typeCount }, (_, index) => (
+                                <span className={dotClass} key={`${type}-${index}`} />
+                              ))
+                            );
+                          })}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               )}
-              <p className="calendar-legend">
+              <div className="calendar-legend">
                 {view === 'calendar' && (
-                  <span>{recordType === 'all' ? '日ごとの記録件数' : `${recordLabel}の回数`}</span>
+                  <ul className="calendar-key" aria-label="記録の色" role="list">
+                    {summaryTypes.map((type) => (
+                      <li key={type}>
+                        <span className={`record-dot ${type.toLowerCase()}`} aria-hidden="true" />
+                        {TYPES[type].label}
+                      </li>
+                    ))}
+                  </ul>
                 )}
-                <span>日本時間</span>
-              </p>
+                <span className="calendar-time-zone">日本時間</span>
+              </div>
             </div>
           </section>
           <section className="history-section" aria-label="日別の記録">
