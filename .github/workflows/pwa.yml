@@ -5,8 +5,12 @@ on:
     paths: ['web/**', '.github/workflows/pwa.yml']
   pull_request:
     paths: ['web/**', '.github/workflows/pwa.yml']
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: pwa-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -39,3 +43,62 @@ jobs:
         env:
           # Use the installed Playwright browser in CI; see playwright.config.ts.
           CHROME_PATH: playwright
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Build production PWA and Firestore rules
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_USE_EMULATORS: 'false'
+          ALLOWED_GOOGLE_EMAILS: ${{ secrets.ALLOWED_GOOGLE_EMAILS }}
+        run: |
+          : "${VITE_FIREBASE_API_KEY:?Set VITE_FIREBASE_API_KEY in repository variables}"
+          : "${VITE_FIREBASE_AUTH_DOMAIN:?Set VITE_FIREBASE_AUTH_DOMAIN in repository variables}"
+          : "${VITE_FIREBASE_PROJECT_ID:?Set VITE_FIREBASE_PROJECT_ID in repository variables}"
+          : "${VITE_FIREBASE_APP_ID:?Set VITE_FIREBASE_APP_ID in repository variables}"
+          : "${ALLOWED_GOOGLE_EMAILS:?Set ALLOWED_GOOGLE_EMAILS in repository secrets}"
+          node --input-type=module <<'JS'
+          import { loadAccess } from './scripts/access-config.mjs';
+
+          if (loadAccess().emails.length === 0) {
+            throw new Error('ALLOWED_GOOGLE_EMAILS must contain at least one Google account.');
+          }
+          JS
+          npm run build
+      - name: Check latest main before deploying
+        working-directory: .
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          if ! git diff --quiet HEAD FETCH_HEAD -- web/ .github/workflows/pwa.yml; then
+            echo 'The PWA or workflow has changed on main. Run the workflow from the latest main.' >&2
+            exit 1
+          fi
+      - name: Deploy Firebase Hosting and Firestore
+        env:
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          : "${VITE_FIREBASE_PROJECT_ID:?Set VITE_FIREBASE_PROJECT_ID in repository variables}"
+          : "${FIREBASE_SERVICE_ACCOUNT_JSON:?Set FIREBASE_SERVICE_ACCOUNT_JSON in repository secrets}"
+          credentials_file=$(mktemp "$RUNNER_TEMP/firebase-credentials.XXXXXX")
+          trap 'rm -f -- "$credentials_file"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credentials_file"
+          unset FIREBASE_SERVICE_ACCOUNT_JSON
+          GOOGLE_APPLICATION_CREDENTIALS="$credentials_file" ./node_modules/.bin/firebase deploy \
+            --project "$VITE_FIREBASE_PROJECT_ID" --only hosting,firestore --non-interactive
