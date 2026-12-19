@@ -1,7 +1,7 @@
 export const CATS = {
-  MONET: { name: 'モネ', breed: 'ブリティッシュショートヘアー', coat: 'グレー', color: '#e2e7eb' },
-  RENOIR: { name: 'ルノワール', breed: 'ラガマフィン', coat: '白', color: '#f3e9da' },
-  UNASSIGNED: { name: '未分類', breed: '以前の記録', coat: '', color: '#ece9e1' },
+  MONET: { name: 'モネ', color: '#e2eff9' },
+  RENOIR: { name: 'ルノワール', color: '#fff0df' },
+  UNASSIGNED: { name: '未分類', color: '#ece9e1' },
 } as const;
 export type CatId = keyof typeof CATS;
 export const TYPES = {

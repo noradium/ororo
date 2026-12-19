@@ -106,7 +106,7 @@ export function App() {
         <span className="eyebrow">A LITTLE DIARY FOR OUR CATS</span>
         <h1>おろろ</h1>
         <p className="welcome-tagline">ねこの毎日を、家族と。</p>
-        <div className="welcome-cats" role="img" aria-label="グレーの猫と白い猫のイラスト">
+        <div className="welcome-cats" role="img" aria-label="2匹の猫のイラスト">
           <span className="welcome-cat">
             <Portrait cat="MONET" />
           </span>

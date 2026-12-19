@@ -38,7 +38,7 @@ test('logs in with Google, preserves login after reload and offers no password f
     await popup.locator('#display-name-input').fill('テストの家族');
     await popup.locator('button[type=submit]').click();
   });
-  await expect(page.getByRole('heading', { name: 'ねこの、いつもを。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ORORO', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '家族共有' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'ログアウト', exact: true })).toBeVisible();
