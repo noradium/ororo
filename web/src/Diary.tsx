@@ -26,6 +26,7 @@ import { RecordChart } from './RecordChart';
 
 type Entry = { kind: 'food' | 'past'; cat: CatId } | { kind: 'edit'; record: CatRecord };
 
+const entryTypes = ['POOP', 'FOOD', 'VOMIT', 'EYE_PAIN'] as const;
 const summaryOrder: RecordType[] = ['POOP', 'PEE', 'VOMIT', 'EYE_PAIN', 'FOOD'];
 const MAX_DOTS_PER_TYPE = 12;
 const calendarDay = (month: string, day: number) => `${month}-${String(day).padStart(2, '0')}`;
@@ -308,7 +309,15 @@ export function Diary({
   }, [state.records, month, cat, recordType]);
   const day = [...(recordsByDay.get(selected) ?? [])].sort((a, b) => b.occurredAt - a.occurredAt);
   const summary = summarize(day);
-  const summaryTypes = recordType === 'all' ? summaryOrder : [recordType];
+  // Keep historical PEE records visible without offering them for new entries.
+  const hasLegacyRecords = Array.from(recordsByDay.values()).some((records) =>
+    records.some((record) => record.type === 'PEE'),
+  );
+  const summaryTypes =
+    recordType === 'all'
+      ? summaryOrder.filter((type) => type !== 'PEE' || hasLegacyRecords)
+      : [recordType];
+  const dailyTypes = summaryTypes.filter((type) => type !== 'PEE' || summary.counts.PEE > 0);
   const recordLabel = recordType === 'all' ? 'すべての記録' : TYPES[recordType].label;
   const unassigned = state.records.filter(
     (r) => r.catId === 'UNASSIGNED' && r.deletedAt === null,
@@ -330,14 +339,10 @@ export function Diary({
   const recordingDisabled = busy || !authReady || !!accountError || cat === 'UNASSIGNED';
 
   return (
-    <>
+    <div className="diary" style={{ backgroundColor: CATS[cat].color }}>
       <div className="app-shell">
         <header>
-          <div>
-            <span className="eyebrow">ORORO / FAMILY CAT DIARY</span>
-            <h1>ねこの、いつもを。</h1>
-            <p className="subtitle">モネとルノワールの、小さな健康日記。</p>
-          </div>
+          <h1>ORORO</h1>
           <button className="family-button" onClick={() => setPanel('family')}>
             <span aria-hidden="true">⌂</span> 家族共有
           </button>
@@ -391,13 +396,7 @@ export function Diary({
               onClick={() => setCat(id)}
             >
               <Portrait cat={id} />
-              <span className="cat-info">
-                <strong>{CATS[id].name}</strong>
-                <span>
-                  {CATS[id].coat}の<br />
-                  {CATS[id].breed}
-                </span>
-              </span>
+              <strong>{CATS[id].name}</strong>
               <span className="selection-mark" aria-hidden="true">
                 {cat === id ? '✓' : ''}
               </span>
@@ -417,21 +416,16 @@ export function Diary({
         <main>
           <section className="record-section" aria-labelledby="record-title">
             <div className="section-title">
-              <div>
-                <span className="eyebrow">A LITTLE NOTE</span>
-                <h2 id="record-title">
-                  {cat === 'UNASSIGNED' ? '以前の未分類の記録' : `${CATS[cat].name}の今を記録`}
-                </h2>
-              </div>
+              <h2 id="record-title">
+                {cat === 'UNASSIGNED' ? '以前の未分類の記録' : `${CATS[cat].name}の今を記録`}
+              </h2>
               <span className="date-label">{today.replaceAll('-', '.')}</span>
             </div>
-            <p className="muted">
-              {cat === 'UNASSIGNED'
-                ? '履歴の「猫を選ぶ」から振り分けてください。'
-                : '押した時刻で記録。ご飯は残った量をグラムで。'}
-            </p>
+            {cat === 'UNASSIGNED' && (
+              <p className="muted">履歴の「猫を選ぶ」から振り分けてください。</p>
+            )}
             <div className="record-grid">
-              {(Object.keys(TYPES) as RecordType[]).map((type) => (
+              {entryTypes.map((type) => (
                 <button
                   key={type}
                   className={`record-button ${type.toLowerCase()}`}
@@ -446,9 +440,6 @@ export function Diary({
                     {TYPES[type].symbol}
                   </span>
                   <strong>{TYPES[type].label}</strong>
-                  <span className="record-caption">
-                    {type === 'FOOD' ? '残った量を入力' : 'ワンタップで記録'}
-                  </span>
                 </button>
               ))}
             </div>
@@ -464,12 +455,9 @@ export function Diary({
           </section>
           <section className="calendar-section" aria-label="記録の集計">
             <div className="section-title">
-              <div>
-                <span className="eyebrow">THE EVERYDAY</span>
-                <h2>
-                  {CATS[cat].name}の{view === 'calendar' ? 'カレンダー' : '日別グラフ'}
-                </h2>
-              </div>
+              <h2>
+                {CATS[cat].name}の{view === 'calendar' ? 'カレンダー' : '日別グラフ'}
+              </h2>
               <button
                 className="text-button"
                 onClick={() => {
@@ -492,11 +480,13 @@ export function Diary({
                     onChange={(e) => setRecordType(e.target.value as RecordType | 'all')}
                   >
                     <option value="all">すべての記録</option>
-                    {summaryOrder.map((type) => (
-                      <option key={type} value={type}>
-                        {TYPES[type].label}
-                      </option>
-                    ))}
+                    {summaryOrder
+                      .filter((type) => type !== 'PEE')
+                      .map((type) => (
+                        <option key={type} value={type}>
+                          {TYPES[type].label}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div className="tabs calendar-views" role="group" aria-label="表示形式">
@@ -599,17 +589,14 @@ export function Diary({
           </section>
           <section className="history-section" aria-label="日別の記録">
             <div className="section-title">
-              <div>
-                <span className="eyebrow">DAILY JOURNAL / {CATS[cat].name}</span>
-                <h2>
-                  {Number(selected.slice(5, 7))}月{Number(selected.slice(8))}日の
-                  {recordType === 'all' ? '記録' : recordLabel}
-                </h2>
-              </div>
+              <h2>
+                {Number(selected.slice(5, 7))}月{Number(selected.slice(8))}日の
+                {recordType === 'all' ? '記録' : recordLabel}
+              </h2>
               <span className="count-badge">{day.length}件</span>
             </div>
             <div className="summary">
-              {summaryTypes.map((type) => (
+              {dailyTypes.map((type) => (
                 <span key={type} className={type === 'FOOD' ? 'food-summary' : undefined}>
                   {TYPES[type].label} <b>{summary.counts[type]}</b>回
                   {type === 'FOOD' && (
@@ -629,7 +616,6 @@ export function Diary({
                     ? 'この日の記録はまだありません。'
                     : `この日の${recordLabel}の記録はありません。`}
                 </p>
-                <small>いつものようすを、少しずつ。</small>
               </div>
             ) : (
               <ul className="history-list">
@@ -678,12 +664,6 @@ export function Diary({
           </section>
         </main>
         <footer>
-          <div>
-            <span className="brand-mark" aria-hidden="true">
-              ✳
-            </span>
-            <span>ふたりの、いつものために。</span>
-          </div>
           <button className="text-button" onClick={() => setPanel('data')}>
             保存・取り込み
           </button>
@@ -843,7 +823,7 @@ export function Diary({
                   value={entryType}
                   onChange={(e) => setEntryType(e.target.value as RecordType)}
                 >
-                  {(Object.keys(TYPES) as RecordType[]).map((type) => (
+                  {entryTypes.map((type) => (
                     <option key={type} value={type}>
                       {TYPES[type].label}
                     </option>
@@ -964,6 +944,6 @@ export function Diary({
           )}
         </Modal>
       )}
-    </>
+    </div>
   );
 }

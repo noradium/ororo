@@ -1,6 +1,32 @@
 import { test, expect } from '../helpers/session';
 import { dayKey, monthRange, shiftMonth } from '../../src/model';
 
+test('shows four recording options and restores the selected cat’s background', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const diary = page.locator('.diary');
+  const background = () => diary.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(page.locator('.cat-card.monet')).toHaveAccessibleName('モネ');
+  await expect(page.locator('.cat-card.renoir')).toHaveAccessibleName('ルノワール');
+  await expect(page.locator('.record-grid strong')).toHaveText([
+    'うんち',
+    'ご飯廃棄',
+    '嘔吐',
+    'おめめ痛々',
+  ]);
+  await expect(diary).not.toContainText('おしっこ');
+  const monet = await background();
+  await page.locator('.cat-card.renoir').click();
+  const renoir = await background();
+  expect(renoir).not.toBe(monet);
+  await expect(diary).not.toContainText('おしっこ');
+  await page.reload();
+  await expect(diary).toHaveCSS('background-color', renoir);
+  await page.locator('.cat-card.monet').click();
+  await expect(diary).toHaveCSS('background-color', monet);
+});
+
 test('records eye pain per cat, persists it and updates the daily total and calendar', async ({
   page,
 }) => {
@@ -35,7 +61,7 @@ test('records each cat separately, validates food, survives reload and confirms 
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'ねこの、いつもを。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ORORO', exact: true })).toBeVisible();
   await expect(page.locator('body')).not.toHaveText(/undefined/);
   await page.getByRole('button', { name: 'モネのうんちを記録', exact: true }).click();
   await expect(page.locator('.history-list')).toContainText('うんち');
@@ -93,6 +119,10 @@ test('migrates legacy JSON, reassigns a cat and deduplicates repeat imports', as
   await page.getByRole('button', { name: '猫を選ぶ', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'ルノワール', exact: true }).click();
   await expect(page.locator('.history-list')).toContainText('おしっこ');
+  await expect(page.locator('.summary')).toContainText('おしっこ 1回');
+  await expect(page.locator('.calendar-key')).toContainText('おしっこ');
+  await expect(page.locator('.day.selected .record-dot.pee')).toHaveCount(1);
+  await expect(page.getByRole('option', { name: 'おしっこ' })).toHaveCount(0);
   await page.getByRole('button', { name: '保存・取り込み' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: '全記録をJSONに書き出す' }).click();
@@ -103,7 +133,7 @@ test('migrates legacy JSON, reassigns a cat and deduplicates repeat imports', as
   const exported = JSON.parse(Buffer.concat(chunks).toString());
   expect(exported.version).toBe(3);
   expect(exported.records).toHaveLength(1);
-  expect(exported.records[0]).toMatchObject({ id: 'android-old', catId: 'RENOIR' });
+  expect(exported.records[0]).toMatchObject({ id: 'android-old', catId: 'RENOIR', type: 'PEE' });
 });
 
 test('opens historical months and shows per-cat calendar counts', async ({ page }) => {
@@ -184,7 +214,7 @@ test('shows only the selected record type in the calendar, graph and daily histo
   );
   await expect(first).toHaveAttribute('title', 'うんち1回、嘔吐2回');
   const colorKey = page.getByRole('list', { name: '記録の色' });
-  await expect(colorKey.getByRole('listitem')).toHaveCount(5);
+  await expect(colorKey.getByRole('listitem')).toHaveCount(4);
 
   const type = page.getByLabel('記録の種類');
   await type.selectOption('VOMIT');
@@ -231,6 +261,7 @@ test('adds a missed record and corrects its date across months', async ({ page }
   await page.getByRole('button', { name: `${original}、記録0件`, exact: true }).click();
   await page.getByRole('button', { name: '過去の記録を追加' }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('option', { name: 'おしっこ' })).toHaveCount(0);
   const dateTime = dialog.getByLabel('記録日時（日本時間）');
   await expect(dateTime).toHaveValue(new RegExp(`^${original}T`));
   await dateTime.fill(`${original}T08:15`);
@@ -271,16 +302,16 @@ test('installed service worker opens offline and persists a new record across of
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole('button', { name: 'モネのおしっこを記録', exact: true }).click();
-  await expect(page.locator('.history-list')).toContainText('おしっこ');
+  await page.getByRole('button', { name: 'モネの嘔吐を記録', exact: true }).click();
+  await expect(page.locator('.history-list')).toContainText('嘔吐');
   await page.reload();
-  await expect(page.locator('.history-list')).toContainText('おしっこ');
+  await expect(page.locator('.history-list')).toContainText('嘔吐');
   await context.setOffline(false);
 });
 
 test('keeps the signed-in diary responsive on desktop', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'ねこの、いつもを。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ORORO', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: 'test-results/ororo-desktop.png', fullPage: true });
 });

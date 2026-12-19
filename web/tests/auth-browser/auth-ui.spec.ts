@@ -13,7 +13,7 @@ test('shows only the welcome page, even with cached records and during session r
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'おろろ', exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'グレーの猫と白い猫のイラスト' })).toBeVisible();
+  await expect(page.getByRole('img', { name: '2匹の猫のイラスト' })).toBeVisible();
   const title = await page.getByRole('heading', { name: 'おろろ', exact: true }).boundingBox();
   expect(title!.height).toBeLessThan(110);
   const card = await page.locator('.welcome-card').boundingBox();
@@ -73,7 +73,7 @@ test('allows an approved Google user, retains login and hides open record dialog
 }) => {
   await seedSession(page, await googleSession(request));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'ねこの、いつもを。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ORORO', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'モネのうんちを記録', exact: true }).click();
   await expect(page.locator('.history-list')).toContainText('うんち');
   await page.reload();
@@ -120,7 +120,7 @@ test('another approved account cannot see the previous solo account records', as
     localStorage.setItem(`ororo-family:${user.uid}`, 'null');
   }, other);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'ねこの、いつもを。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ORORO', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'モネのうんちを記録', exact: true })).toBeEnabled();
   await expect(page.getByText('この日の記録はまだありません。')).toBeVisible();
 });

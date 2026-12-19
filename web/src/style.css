@@ -85,8 +85,7 @@ p {
 h1 {
   font-size: clamp(27px, 4vw, 38px);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  margin: 12px 0;
+  letter-spacing: 0.1em;
 }
 h2 {
   font-size: 20px;
@@ -101,19 +100,19 @@ h3 {
 p {
   line-height: 1.85;
 }
-.muted,
-.subtitle {
+.muted {
   color: var(--muted);
   font-size: 13px;
-}
-.subtitle {
-  letter-spacing: 0.035em;
 }
 .eyebrow {
   font-size: 10px;
   letter-spacing: 0.18em;
   font-weight: 650;
   color: #6a7e6c;
+}
+.diary {
+  min-height: 100vh;
+  --muted: #56635e;
 }
 .app-shell {
   max-width: 1020px;
@@ -125,11 +124,10 @@ header {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  align-items: flex-start;
+  align-items: center;
 }
 .family-button {
-  margin-top: 3px;
-  border: 1px solid #d5ddcf;
+  border: 1px solid #293c3240;
   background: transparent;
   border-radius: 24px;
   font-size: 12px;
@@ -147,7 +145,7 @@ header {
   min-height: 35px;
   font-size: 11px;
   color: var(--muted);
-  margin: 16px 0 20px;
+  margin: 4px 0 16px;
   flex-wrap: wrap;
 }
 .status-dot {
@@ -186,8 +184,8 @@ header {
 }
 .cat-card {
   position: relative;
-  text-align: left;
   display: flex;
+  justify-content: center;
   align-items: center;
   gap: 16px;
   border: 1px solid var(--line);
@@ -197,39 +195,30 @@ header {
   padding: 17px 25px;
 }
 .cat-card[aria-pressed='true'] {
-  border: 2px solid var(--green);
+  --accent: #38638a;
+  border: 2px solid var(--accent);
   padding: 16px 24px;
-  background: #edf0ea;
+  background: #c5dff5;
 }
 .cat-card.renoir[aria-pressed='true'] {
-  background: #f2ece1;
+  --accent: #98542b;
+  background: #ffdbb8;
 }
 .portrait {
   width: 78px;
   height: 78px;
   flex-shrink: 0;
 }
-.cat-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.cat-info strong {
+.cat-card strong {
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.08em;
-}
-.cat-info > span {
-  color: #717970;
-  font-size: 11px;
-  line-height: 1.6;
 }
 .selection-mark {
   position: absolute;
   right: 16px;
   top: 15px;
-  background: #365e4e;
+  background: var(--accent);
   color: white;
   border-radius: 50%;
   height: 18px;
@@ -283,13 +272,9 @@ main {
   align-items: center;
   margin-bottom: 12px;
 }
-.section-title .eyebrow {
-  display: block;
-  margin-bottom: 5px;
-}
 .date-label {
   font-size: 11px;
-  color: #899080;
+  color: var(--muted);
   white-space: nowrap;
 }
 .record-section > .muted {
@@ -299,16 +284,17 @@ main {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-top: 17px;
+  margin-top: 12px;
 }
 .record-button {
-  border: 0;
+  border: 1px solid #293c321a;
   border-radius: 18px;
   padding: 20px 14px;
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-direction: column;
-  min-height: 126px;
+  min-height: 100px;
 }
 .poop {
   background: #f0e4d7;
@@ -325,10 +311,6 @@ main {
 .eye_pain {
   background: #e8e1f0;
 }
-.record-button.eye_pain {
-  grid-column: 1 / -1;
-  min-height: 100px;
-}
 .record-symbol {
   font-size: 26px;
   line-height: 1;
@@ -339,11 +321,6 @@ main {
   font-size: 16px;
   letter-spacing: 0.07em;
   font-weight: 600;
-}
-.record-caption {
-  font-size: 10px;
-  opacity: 0.65;
-  margin-top: 6px;
 }
 .fineprint {
   font-size: 11px;
@@ -587,7 +564,7 @@ main {
   gap: 6px 14px;
   flex-wrap: wrap;
   font-size: 11px;
-  color: #7b8579;
+  color: var(--muted);
   line-height: 1.8;
   margin-bottom: 15px;
 }
@@ -615,10 +592,6 @@ main {
 }
 .empty-state p {
   font-size: 12px;
-}
-.empty-state small {
-  font-size: 10px;
-  color: #9ba391;
 }
 .history-list {
   list-style: none;
@@ -680,28 +653,14 @@ main {
   column-gap: 10px;
 }
 footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  text-align: center;
   border-top: 1px solid #dde2d5;
   margin-top: 36px;
   padding-top: 20px;
-  font-size: 11px;
-  color: #89917e;
-  gap: 12px;
-}
-footer > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.brand-mark {
-  font-size: 22px;
-  color: #9da991;
 }
 .privacy-note {
   text-align: center;
-  color: #929b89;
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.8;
   margin-top: 24px;
@@ -909,6 +868,11 @@ dialog .error {
 .update-banner small {
   display: block;
 }
+@media (min-width: 651px) {
+  .record-section .section-title {
+    min-height: 44px;
+  }
+}
 @media (min-width: 900px) {
   .cat-selector {
     max-width: 100%;
@@ -922,9 +886,6 @@ dialog .error {
   }
   .record-grid {
     gap: 12px;
-  }
-  .record-button {
-    min-height: 135px;
   }
   .day {
     min-height: 62px;
@@ -945,16 +906,9 @@ dialog .error {
   header {
     gap: 6px;
   }
-  h1 {
-    font-size: 27px;
-    margin-top: 12px;
-  }
   .eyebrow {
     font-size: 9px;
     letter-spacing: 0.13em;
-  }
-  .subtitle {
-    font-size: 11px;
   }
   .family-button {
     font-size: 10px;
@@ -964,7 +918,6 @@ dialog .error {
     display: none;
   }
   .connection {
-    margin-top: 12px;
     font-size: 10px;
   }
   .cat-selector {
@@ -975,9 +928,7 @@ dialog .error {
   .cat-card[aria-pressed='true'] {
     flex-direction: column;
     gap: 9px;
-    align-items: flex-start;
     padding: 14px 12px;
-    min-height: 180px;
   }
   .cat-card[aria-pressed='true'] {
     padding: 13px 11px;
@@ -985,16 +936,9 @@ dialog .error {
   .portrait {
     width: 62px;
     height: 62px;
-    align-self: center;
   }
-  .cat-info {
-    gap: 4px;
-  }
-  .cat-info strong {
+  .cat-card strong {
     font-size: 17px;
-  }
-  .cat-info > span {
-    font-size: 10px;
   }
   .selection-mark {
     right: 10px;
@@ -1002,26 +946,13 @@ dialog .error {
     height: 15px;
     width: 15px;
   }
-  .cat-info br {
-    display: none;
-  }
-  .cat-info > span {
-    line-height: 1.8;
-  }
-  .cat-info > span::first-line {
-    font-size: 10px;
-  }
   main {
     display: flex;
     flex-direction: column;
     gap: 29px;
   }
   .record-button {
-    min-height: 118px;
     padding: 18px 12px;
-  }
-  .record-caption {
-    font-size: 10px;
   }
   .section-title h2 {
     font-size: 19px;
@@ -1065,8 +996,6 @@ dialog .error {
   }
   footer {
     margin-top: 30px;
-    font-size: 10px;
-    gap: 6px;
   }
   footer .text-button {
     font-size: 11px;
