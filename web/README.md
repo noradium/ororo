@@ -20,7 +20,7 @@ PWAのオフライン起動を試す場合は `npm run build && npm run preview`
 
 ## 無料プランで家族共有を接続する
 
-Firebaseプロジェクトの作成と公開は、利用者自身のGoogleアカウントで行います。秘密鍵やサービスアカウントJSONは不要です。
+Firebaseプロジェクトは利用者自身のGoogleアカウントで作成します。手元から公開する場合は `firebase login` で認証します。
 
 1. Firebaseコンソールでプロジェクトを作成します。**Sparkプランのまま使い、請求先を登録・Blazeへ変更しないでください。** Google Analyticsの追加も不要です。
 2. Authenticationの「ログイン方法」で「Google」を有効にし、プロジェクトのサポートメールを設定します。新規利用にメール/パスワード認証や電話番号認証は不要です。
@@ -40,7 +40,7 @@ ALLOWED_GOOGLE_EMAILS=your-account@gmail.com,another-account@gmail.com
 
 このWeb設定はブラウザーに配信される公開メタデータです。管理者用の秘密鍵を入れないでください。アクセス制御は `firestore.rules` が行います。`.env.local` はGitに含めません。
 
-5. 次のコマンドでルールとサイトを**一緒に**公開します。`YOUR_PROJECT_ID` は実際のプロジェクトIDに置き換えます。ここではCloud Functions・Cloud Run・Cloud Storage・有料ドメインは使いません。
+5. 手元から公開する場合は、次のコマンドでルールとサイトを**一緒に**公開します。`YOUR_PROJECT_ID` は実際のプロジェクトIDに置き換えます。GitHubから自動公開する場合は [GitHub Actionsから公開](#github-actionsから公開) を参照してください。ここではCloud Functions・Cloud Run・Cloud Storage・有料ドメインは使いません。
 
 ```sh
 cd web
@@ -59,6 +59,25 @@ npx firebase deploy --project YOUR_PROJECT_ID --only firestore,hosting
 iPhoneではSafariとホーム画面版の保存領域が分かれる場合があります。切り替える前に家族共有へ同期するか、JSONを書き出して移してください。
 
 無料枠は無制限ではありません。請求先を登録しないSparkプランでは無料枠を超えるとサービスが制限され、同期を再開できるまで未送信データは端末に残ります。Firestoreの使用量はコンソールで確認してください。アプリは表示中の1か月だけをリアルタイム購読し、全件読み込みは明示的な書き出し時に限っています。ルール検証・エミュレーターには実際のFirebaseプロジェクトは不要です。
+
+## GitHub Actionsから公開
+
+`web/` または `.github/workflows/pwa.yml` の変更が `main` に入ると、`PWA checks` が実行されます。テスト成功後に本番用のPWAとFirestoreルールを生成し、Firebase HostingとFirestoreをまとめて公開します。`Actions → PWA checks → Run workflow` で `main` を選ぶと手動でも実行できます。許可メールの変更を反映する場合も手動実行できます。
+
+1. FirebaseでGoogleログイン、Firestoreのデフォルトデータベース `(default)`、Firebase Hostingのデフォルトサイトを設定します。Google Cloudコンソールの **IAMと管理 → サービス アカウント** で、同じプロジェクトにデプロイ用サービスアカウントを作ります。
+2. サービスアカウントに **Firebase Hosting Admin** (`roles/firebasehosting.admin`)、**Firebase Rules Admin** (`roles/firebaserules.admin`)、**Cloud Datastore Index Admin** (`roles/datastore.indexAdmin`)、**Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`) を付与します。Service Usage ConsumerはFirebase CLIが有効なAPIを確認するために使います。サービスアカウントの **キー → 鍵を追加 → 新しい鍵を作成** でJSONキーを発行します。
+3. GitHubリポジトリの **Settings → Secrets and variables → Actions** を開き、次の値を登録します。Web設定の値はFirebaseコンソールの **プロジェクトの設定 → マイアプリ → Webアプリ** から取得します。
+
+   | 登録先 | 名前 | 値 |
+   | --- | --- | --- |
+   | Variables | `VITE_FIREBASE_API_KEY` | Web設定の `apiKey` |
+   | Variables | `VITE_FIREBASE_AUTH_DOMAIN` | Web設定の `authDomain`。通常は `<プロジェクトID>.firebaseapp.com` |
+   | Variables | `VITE_FIREBASE_PROJECT_ID` | Web設定の `projectId` |
+   | Variables | `VITE_FIREBASE_APP_ID` | Web設定の `appId` |
+   | Secrets | `ALLOWED_GOOGLE_EMAILS` | 利用を許可するGoogleメールアドレスのカンマ区切り一覧 |
+   | Secrets | `FIREBASE_SERVICE_ACCOUNT_JSON` | 発行したJSONキーの全文 |
+
+4. ワークフローの変更を `main` にマージし、**Actions → PWA checks** で `deploy` の完了を確認します。`https://<プロジェクトID>.firebaseapp.com` を開き、許可したGoogleアカウントでログインと記録の同期を確認します。
 
 ## データ・同期のしくみ
 
